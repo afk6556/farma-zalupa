@@ -8,13 +8,14 @@ body{margin:0;background:var(--bg);color:var(--t);font:17px/1.5 system-ui,sans-s
 main{max-width:680px;margin:0 auto;padding:16px}
 .tabs{display:flex;gap:8px;margin-bottom:12px}
 button{font:inherit;cursor:pointer;border:1px solid var(--b);background:var(--c);color:var(--t);border-radius:10px;padding:10px 14px}
+button:disabled{opacity:0.5;cursor:not-allowed}
 button.on,button.go{background:var(--a);color:#fff;border-color:var(--a)}
 .card{background:var(--c);border:1px solid var(--b);border-radius:14px;padding:16px}
 .opt{display:block;width:100%;text-align:left;margin:8px 0}
 .opt.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 18%,var(--c))}
 .opt.bad{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 18%,var(--c))}
 .m{color:var(--m);font-size:14px}
-textarea,input{width:100%;box-sizing:border-box;font:inherit;background:var(--bg);color:var(--t);border:1px solid var(--b);border-radius:10px;padding:10px;margin:6px 0}
+textarea,input,select{width:100%;box-sizing:border-box;font:inherit;background:var(--bg);color:var(--t);border:1px solid var(--b);border-radius:10px;padding:10px;margin:6px 0}
 textarea{min-height:130px;font-family:ui-monospace,monospace}
 .g{color:var(--ok)}.r{color:var(--bad)}
 pre{white-space:pre-wrap;background:var(--bg);padding:10px;border-radius:10px}
@@ -22,7 +23,7 @@ pre{white-space:pre-wrap;background:var(--bg);padding:10px;border-radius:10px}
 <div class="tabs" style="flex-wrap:wrap"><button id="t1" class="on">Тест</button><button id="t2">Рецепты</button><button id="t3">Дополните</button><button id="t4">Соответствие</button></div>
 <div id="app"></div>
 </main><script>
-// [вопрос, [варианты], номер верного (с 0)]
+// [вопрос, [варианты], номер верного (с 0), номер КОС (опционально)]
 const Q=[
 ["Вопросы всасывания, распределения, биотрансформации и выведения лекарств изучает",["фармакодинамика","фармакокинетика","фармакотерапия","хронофармакология"],1,1],
 ["Механизмы действия и эффекты лекарств изучает",["фармакодинамика","фармакокинетика","фармакогенетика","хронофармакология"],0,2],
@@ -180,6 +181,7 @@ const Q=[
 ["При работе с дезинфицирующими средствами необходимо",["применять средства индивидуальной защиты","соблюдать только личную гигиену","делать перерывы каждые 15 минут","выходить на свежий воздух"],0,88],
 ["Препарат, назначаемый совместно с противомикробными средствами для защиты микрофлоры кишечника",["аллохол","линекс","магния сульфат","лоперамид"],1,76]
 ];
+
 // Рецепты: бланк, латинский корень, доза, количество, образец
 const R=[
 {t:"Выпишите 50 таблеток Нитроглицерина по 0,5 мг. По 1 таблетке под язык при приступе стенокардии.",f:/107-1\/?у/i,fn:"107-1/у",l:/nitroglycerin/i,d:/0[,.]0005|0[,.]5\s*(мг|mg)/i,n:/50/,
@@ -223,6 +225,7 @@ i:"Группа: наркотический анальгетик (список I
 {t:"Выпишите 5 ампул 0,1% раствора Эпинефрина по 1 мл. По 0,3 мл подкожно.",f:/107-1\/?у/i,fn:"107-1/у",l:/epinephrin|adrenalin/i,d:/0[,.]1/,n:/5/,m:"Rp.: Sol. Epinephrini 0,1% – 1 ml\nD.t.d. N. 5 in amp.\nS. По 0,3 мл подкожно.",i:"Группа: адреномиметик. Применение: анафилактический шок, остановка сердца. Побочные: тахикардия, повышение АД, тревога. Рекомендации: дозу считать точно, вводить по назначению врача."},
 {t:"Выпишите 5 ампул раствора Атропина сульфата 0,5 мг/мл по 1 мл. По 0,5 мл внутримышечно 1-2 раза в сутки.",f:/107-1\/?у/i,fn:"107-1/у",l:/atropin/i,d:/0[,.]05|0[,.]5\s*(мг|mg)/i,n:/5/,m:"Rp.: Sol. Atropini sulfatis 0,05% – 1 ml\nD.t.d. N. 5 in amp.\nS. По 0,5 мл внутримышечно 1-2 раза в сутки.",i:"Группа: М-холиноблокатор. Применение: спазмы, брадикардия, отравление ФОС (антидот). Побочные: сухость во рту, тахикардия, расширение зрачков. Рекомендации: не водить машину после введения."}
 ];
+
 const app=document.getElementById('app');
 const sh=a=>a.map(x=>[Math.random(),x]).sort((p,q)=>p[0]-q[0]).map(x=>x[1]);
 const LS_KEY='pharm_test_v1';
@@ -259,7 +262,7 @@ function showMistakes(){
  if(!mistakes||!mistakes.length){
   app.innerHTML=`<div class="card"><h3>Ошибок нет 👍</h3><p class="m">Пока вы не ошибались или прогресс сброшен.</p>
   <button class="go" id="bm">К тесту</button> <button id="br">Начать заново</button></div>`;
-  bm.onclick=()=>showQ();br.onclick=confirmRestart;return;
+  document.getElementById('bm').onclick=()=>showQ();document.getElementById('br').onclick=confirmRestart;return;
  }
  let html=`<div class="card"><h3>Ваши ошибки (${mistakes.length})</h3><p class="m">Вопросы, где был неверный ответ:</p>`;
  mistakes.forEach((m,i)=>{
@@ -272,8 +275,8 @@ function showMistakes(){
  });
  html+=`<button class="go" id="bm">Продолжить тест</button> <button id="br">Начать заново</button></div>`;
  app.innerHTML=html;
- bm.onclick=()=>{if(qi>=order.length)showFinish();else showQ()};
- br.onclick=confirmRestart;
+ document.getElementById('bm').onclick=()=>{if(qi>=order.length)showFinish();else showQ()};
+ document.getElementById('br').onclick=confirmRestart;
 }
 function showFinish(){
  const pct=order.length?Math.round(100*score/order.length):0;
@@ -283,8 +286,8 @@ function showFinish(){
   <button class="go" id="re">Пройти заново</button>
   ${mistakes.length?` <button id="rm">Посмотреть ошибки</button>`:''}
  </div>`;
- re.onclick=confirmRestart;
- if(mistakes.length)rm.onclick=showMistakes;
+ document.getElementById('re').onclick=confirmRestart;
+ if(mistakes.length)document.getElementById('rm').onclick=showMistakes;
 }
 function showQ(){
  if(qi>=order.length){showFinish();return}
@@ -294,6 +297,8 @@ function showQ(){
   <div class="m" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px">
    <span>Вопрос ${qi+1} из ${order.length}${cosLabel} · верно: ${score}</span>
    <span>
+    <button id="q_prev" ${qi===0?'disabled':''} style="padding:4px 10px;font-size:13px">⬅️ Назад</button>
+    <button id="q_next" ${qi===order.length-1?'disabled':''} style="padding:4px 10px;font-size:13px">Вперёд ➡️</button>
     <button id="bmis" style="padding:4px 10px;font-size:13px">Ошибки${mistakes.length?' ('+mistakes.length+')':''}</button>
     <button id="bres" style="padding:4px 10px;font-size:13px">Заново</button>
    </span>
@@ -301,26 +306,29 @@ function showQ(){
   <p><b>${q[0]}</b></p>
   <div id="o"></div><div id="x"></div>
  </div>`;
- q[1].forEach((t,i)=>{const b=document.createElement('button');b.className='opt';b.textContent=t;b.onclick=()=>ans(i,q);o.appendChild(b)});
- bmis.onclick=showMistakes;bres.onclick=confirmRestart;
+ q[1].forEach((t,i)=>{const b=document.createElement('button');b.className='opt';b.textContent=t;b.onclick=()=>ans(i,q);document.getElementById('o').appendChild(b)});
+ 
+ document.getElementById('q_prev').onclick = () => { if(qi>0){ qi--; showQ(); } };
+ document.getElementById('q_next').onclick = () => { if(qi<order.length-1){ qi++; showQ(); } };
+ document.getElementById('bmis').onclick = showMistakes;
+ document.getElementById('bres').onclick = confirmRestart;
 }
 function ans(i,q){
- const bs=[...o.children];bs.forEach(b=>b.disabled=true);
+ const bs=[...document.getElementById('o').children];bs.forEach(b=>b.disabled=true);
  bs[q[2]].classList.add('ok');
  if(i===q[2]){
   score++;
-  x.innerHTML='<p class="g"><b>Правильно!</b></p>';
+  document.getElementById('x').innerHTML='<p class="g"><b>Правильно!</b></p>';
   saveState();
   setTimeout(()=>{qi++;saveState();showQ()},700);
  }else{
   bs[i].classList.add('bad');
   mistakes.push({q:q[0],yours:q[1][i],correct:q[1][q[2]],qi});
   saveState();
-  x.innerHTML=`<p class="r"><b>Неверно.</b> Правильный ответ: ${q[1][q[2]]}</p><button class="go" id="nx">Следующий вопрос</button>`;
-  nx.onclick=()=>{qi++;saveState();showQ()};
+  document.getElementById('x').innerHTML=`<p class="r"><b>Неверно.</b> Правильный ответ: ${q[1][q[2]]}</p><button class="go" id="nx">Следующий вопрос</button>`;
+  document.getElementById('nx').onclick=()=>{qi++;saveState();showQ()};
  }
 }
-
 
 let ri=0;
 function showR(){
@@ -329,23 +337,22 @@ function showR(){
  <label class="m">Форма бланка (например 107-1/у)</label><input id="f">
  <label class="m">Рецепт (пишите Rp.:, латынью, потом D.S.)</label><textarea id="rx" placeholder="Rp.: Tab. ..."></textarea>
  <button class="go" id="ck">Проверить</button> <button id="sk">Другое задание</button><div id="res"></div></div>`;
- ck.onclick=()=>check(r);sk.onclick=()=>{ri=(ri+1)%R.length;showR()};
+ document.getElementById('ck').onclick=()=>check(r);document.getElementById('sk').onclick=()=>{ri=(ri+1)%R.length;showR()};
 }
 function check(r){
- const s=rx.value,fv=f.value;
+ const s=document.getElementById('rx').value,fv=document.getElementById('f').value;
  const c=[["Начало «Rp.:»",/^\s*rp\s*\.?\s*:?/i.test(s)],["Латинское название препарата",r.l.test(s)],["Доза/концентрация",r.d.test(s)],["Количество (N.)",/\bN\s*\.?\s*/i.test(s)&&r.n.test(s)],["Назначение (D.S. или S.)",/\b(D\s*\.\s*S|S)\s*\./i.test(s)],["Форма бланка: "+r.fn,r.f.test(fv)]];
  const ok=c.every(x=>x[1]);
- res.innerHTML=`<h4>${ok?'<span class="g">Рецепт верный!</span>':'<span class="r">Есть ошибки</span>'}</h4>`+c.map(x=>`<div class="${x[1]?'g':'r'}">${x[1]?'✔':'✘'} ${x[0]}</div>`).join('')+`<p><b>Образец:</b></p><pre>${r.m}\nБланк: ${r.fn}</pre><p><b>Характеристика и рекомендации:</b> ${r.i}</p>`;
+ document.getElementById('res').innerHTML=`<h4>${ok?'<span class="g">Рецепт верный!</span>':'<span class="r">Есть ошибки</span>'}</h4>`+c.map(x=>`<div class="${x[1]?'g':'r'}">${x[1]?'✔':'✘'} ${x[0]}</div>`).join('')+`<p><b>Образец:</b></p><pre>${r.m}\nБланк: ${r.fn}</pre><p><b>Характеристика и рекомендации:</b> ${r.i}</p>`;
 }
-t1.onclick=()=>{t1.className='on';t2.className='';startTest()};
-t2.onclick=()=>{t2.className='on';t1.className='';ri=0;showR()};
+
 const F=[
 ["Доза, в которой препарат у большинства больных оказывает нужное действие, — ___ доза",/терапевт/,"терапевтическая (средняя терапевтическая)"],
 ["Действие препарата после всасывания в кровь, а затем в ткани, называется ___",/резорбтив/,"резорбтивное"],
 ["Состояние препарата, соответствующее способу введения и обеспечивающее лечебный эффект, — ___ ___",/лекарственн\S*\s+форм/,"лекарственная форма"],
 ["Льготные лекарственные препараты выписывают на бланке ___",/148/,"148-1/у-04 (л) (по ключу), раньше 148-1/у-88"],
 ["Наркотические и психотропные препараты списка II выписывают на бланке формы ___",/107\/?у[-\s]?нп/,"107/у-НП"],
-["Психотропные препараты списка III выписывают на бланке формы ___",/107-1/,"107-1/у"],
+["Психотропные препараты списка III выписывают на бланке формы ___",/148/,"148-1/у-88"],
 ["Антибиотики выписывают на бланке ___",/107-1/,"107-1/у"],
 ["При злоупотреблении наркотическими анальгетиками сначала развивается ___ зависимость (одно слово)",/психи|психол/,"психическая (потом физическая)"],
 ["При остром отравлении морфином смерть наступает от остановки ___",/дыхани/,"дыхания"],
@@ -355,21 +362,67 @@ const F=[
 ["Свойство дезинфицирующего средства, уничтожающее грибы, — ___",/фунгицид/,"фунгицидное"],
 ["Свойство дезинфицирующего средства, уничтожающее вирусы, — ___",/вирули?цид|виру?цид/,"вирулицидное"],
 ["Нитроглицерин желательно принимать в положении ___",/сид/,"сидя"],
-["Действие препарата, увеличивающее силу сердечных сокращений, называется ___",/инотроп/,"положительное инотропное"],
+["Действие препарата, увеличивающее силу сердечных сокращений, называется ___",/инотроп|кардиотон/,"положительное инотропное (кардиотоническое)"],
 ["Антиангинальные средства используют для лечения ___",/стенокард|ибс|ишеми/,"стенокардии"],
 ["Селективные бета-адреноблокаторы в терапевтических дозах не вызывают ___",/бронхоспазм/,"бронхоспазма"]
 ];
 let fi,fo;
 function startF(){fo=sh(F.map((_,i)=>i));fi=0;showF()}
 function showF(){
- if(fi>=fo.length){app.innerHTML='<div class="card"><h3>Все задания пройдены</h3><button class="go" id="fr">Заново</button></div>';fr.onclick=startF;return}
+ if(fi>=fo.length){
+  app.innerHTML='<div class="card"><h3>Все задания пройдены 🎉</h3><button class="go" id="fr">Начать заново</button></div>';
+  document.getElementById('fr').onclick=startF;
+  return;
+ }
  const q=F[fo[fi]];
- app.innerHTML=`<div class="card"><div class="m">Задание ${fi+1} из ${fo.length}</div><p><b>${q[0]}</b></p><input id="fa" placeholder="Ваш ответ"><button class="go" id="fc">Проверить</button><div id="fx"></div></div>`;
- fc.onclick=()=>{
-  if(q[1].test(fa.value.trim().toLowerCase())){fx.innerHTML='<p class="g"><b>Правильно!</b></p>';fc.disabled=true;setTimeout(()=>{fi++;showF()},700)}
-  else{fc.disabled=true;fx.innerHTML=`<p class="r"><b>Неверно.</b> Правильный ответ: ${q[2]}</p><button class="go" id="fn">Следующее задание</button>`;fn.onclick=()=>{fi++;showF()}}
+ app.innerHTML=`<div class="card">
+  <div class="m" style="display:flex;justify-content:space-between;align-items:center">
+   <span>Задание ${fi+1} из ${fo.length}</span>
+   <span>
+    <button id="f_prev" ${fi===0?'disabled':''} style="padding:4px 10px;font-size:13px">⬅️ Назад</button>
+    <button id="f_next" ${fi===fo.length-1?'disabled':''} style="padding:4px 10px;font-size:13px">Вперёд ➡️</button>
+   </span>
+  </div>
+  <p><b>${q[0]}</b></p>
+  <input id="fa" placeholder="Ваш ответ" autocomplete="off">
+  <button class="go" id="fc">Проверить</button>
+  <div id="fx"></div>
+ </div>`;
+ 
+ const fa = document.getElementById('fa');
+ const fc = document.getElementById('fc');
+ 
+ // Автофокус и обработка клавиши Enter
+ fa.focus();
+ fa.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+   e.preventDefault();
+   fc.click();
+  }
+ });
+
+ fc.onclick = () => {
+  if(q[1].test(fa.value.trim().toLowerCase())){
+   document.getElementById('fx').innerHTML='<p class="g"><b>Правильно!</b> Переход к следующему...</p>';
+   fc.disabled=true; fa.disabled=true;
+   setTimeout(()=>{
+    fi++;
+    showF();
+   }, 800);
+  } else {
+   fc.disabled=true; fa.disabled=true;
+   document.getElementById('fx').innerHTML=`<p class="r"><b>Неверно.</b> Правильный ответ: ${q[2]}</p><button class="go" id="fn" style="margin-top:8px">Следующее задание ➡️</button>`;
+   document.getElementById('fn').onclick = () => {
+    fi++;
+    showF();
+   };
+  }
  };
+ 
+ document.getElementById('f_prev').onclick = () => { if(fi>0){ fi--; showF(); } };
+ document.getElementById('f_next').onclick = () => { if(fi<fo.length-1){ fi++; showF(); } };
 }
+
 const M=[
 [["Абсорбция","Экскреция","Элиминация","Биотрансформация"],["Разрушение и потеря вещества в организме (нейтрализация и выделение)","Превращения с образованием водорастворимых веществ","Поступление вещества из места введения в кровь","Выделение конечных продуктов метаболизма"],[2,3,0,1]],
 [["Лекарственная зависимость","Толерантность","Тахифилаксия","Идиосинкразия"],["Быстрое привыкание при повторных введениях через короткие промежутки","Необычные реакции организма, часто генетические","Постепенное ослабление действия до утраты при длительном приёме","Непреодолимое стремление к постоянному приёму"],[3,2,0,1]],
@@ -383,14 +436,62 @@ const M=[
 [["Ингибитор протонной помпы","Желчегонное средство","Противодиарейное средство","Слабительное средство"],["Бисакодил","Лоперамид","Омепразол","Холензим"],[2,3,1,0]]
 ].map(x=>[0,x[0],x[1],x[2]]);
 let mi=0;
-function showM(){const m=M[mi];
- app.innerHTML=`<div class="card"><div class="m">Соответствие ${mi+1} из ${M.length}</div>`+m[1].map((t,i)=>`<p><b>${t}</b><select id="s${i}" style="width:100%;margin-top:4px;font:inherit;padding:8px;background:var(--bg);color:var(--t)"><option value="">— выберите —</option>${m[2].map((d,j)=>`<option value="${j}">${d}</option>`).join('')}</select></p>`).join('')+`<button class="go" id="mc">Проверить</button> <button id="mn">Дальше</button><div id="mr"></div></div>`;
- mc.onclick=()=>{let ok=0;m[1].forEach((t,i)=>{const s=document.getElementById('s'+i);const g=s.value==m[3][i];if(g)ok++;s.style.outline='2px solid var('+(g?'--ok':'--bad')+')'});
-  mr.innerHTML=`<p class="${ok==4?'g':'r'}">Верно: ${ok} из 4</p>`+(ok<4?'<p class="m">Правильно:</p>'+m[1].map((t,i)=>`<div>${t} → ${m[2][m[3][i]]}</div>`).join(''):'')};
- mn.onclick=()=>{mi=(mi+1)%M.length;showM()};
+function showM(){
+ if(mi >= M.length) {
+  app.innerHTML='<div class="card"><h3>Все задания пройдены 🎉</h3><button class="go" id="mr_restart">Начать заново</button></div>';
+  document.getElementById('mr_restart').onclick = () => { mi=0; showM(); };
+  return;
+ }
+ const m=M[mi];
+ app.innerHTML=`<div class="card">
+  <div class="m" style="display:flex;justify-content:space-between;align-items:center">
+   <span>Соответствие ${mi+1} из ${M.length}</span>
+   <span>
+    <button id="m_prev" ${mi===0?'disabled':''} style="padding:4px 10px;font-size:13px">⬅️ Назад</button>
+    <button id="m_next" ${mi===M.length-1?'disabled':''} style="padding:4px 10px;font-size:13px">Вперёд ➡️</button>
+   </span>
+  </div>
+  `+m[1].map((t,i)=>`<p><b>${t}</b><select id="s${i}" style="width:100%;margin-top:4px;font:inherit;padding:8px;background:var(--bg);color:var(--t);border:1px solid var(--b);border-radius:8px"><option value="">— выберите —</option>${m[2].map((d,j)=>`<option value="${j}">${d}</option>`).join('')}</select></p>`).join('')+
+  `<button class="go" id="mc" style="margin-top:12px">Проверить</button>
+  <div id="mr"></div>
+ </div>`;
+
+ document.getElementById('mc').onclick = () => {
+  let ok=0;
+  m[1].forEach((t,i)=>{
+   const s=document.getElementById('s'+i);
+   const g=s.value==m[3][i];
+   if(g) ok++;
+   s.style.outline='2px solid var('+(g?'--ok':'--bad')+')';
+   s.disabled = true;
+  });
+
+  if (ok === 4) {
+   document.getElementById('mr').innerHTML = `<p class="g"><b>Верно: ${ok} из 4!</b> Переход к следующему...</p>`;
+   document.getElementById('mc').disabled = true;
+   setTimeout(() => {
+    mi++;
+    showM();
+   }, 1000);
+  } else {
+   document.getElementById('mr').innerHTML = `<p class="r"><b>Верно: ${ok} из 4</b></p>
+   <p class="m" style="margin-top:8px">Правильные ответы:</p>` +
+   m[1].map((t,i)=>`<div style="padding:4px 0;border-bottom:1px solid var(--b)">${t} → <b>${m[2][m[3][i]]}</b></div>`).join('') +
+   `<br><button class="go" id="mn" style="margin-top:12px">Дальше ➡️</button>`;
+   document.getElementById('mc').disabled = true;
+   document.getElementById('mn').onclick = () => {
+    mi++;
+    showM();
+   };
+  }
+ };
+ 
+ document.getElementById('m_prev').onclick = () => { if(mi>0){ mi--; showM(); } };
+ document.getElementById('m_next').onclick = () => { if(mi<M.length-1){ mi++; showM(); } };
 }
-const T=[t1,t2,t3,t4],G=[startTest,()=>{ri=0;showR()},startF,()=>{mi=0;showM()}];
+
+const T=[document.getElementById('t1'),document.getElementById('t2'),document.getElementById('t3'),document.getElementById('t4')];
+const G=[startTest,()=>{ri=0;showR()},startF,()=>{mi=0;showM()}];
 T.forEach((b,i)=>b.onclick=()=>{T.forEach(x=>x.className='');b.className='on';G[i]()});
 startTest();
 </script></body></html>
-
