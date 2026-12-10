@@ -150,7 +150,7 @@ const Q=[
 ["Для разведения антибиотиков используют",["0,9% раствор натрия хлорида","5% раствор глюкозы","2% раствор новокаина","10% раствор хлористого кальция"],0],
 ["Растворы для разведения антибиотиков",["0,5% новокаин, 0,9% NaCl, вода для инъекций","0,5% новокаин, 10% NaCl, вода","5% глюкоза, 0,9% NaCl, вода","2% новокаин, 0,9% NaCl, вода"],0],
 ["Резистентные формы микроорганизмов возникают при неправильном применении",["только антибиотиков","антибиотиков и антисептиков","дезинфектантов и антисептиков","антибиотиков, антисептиков и дезинфектантов"],3],
-["Сульфаниламидные препараты запивают",["кефиром","молоком","киселем","водой"],1],
+["Сульфаниламидные препараты запивают",["кефиром","молоком","киселем","водой"],3],
 ["В периоде ремиссии при болезнях мочевыводящих путей рекомендуют настои из",["корня одуванчика, полыни, тысячелистника","коры калины, крапивы, пастушьей сумки","толокнянки, брусники, хвоща полевого","шиповника, пижмы, чистотела"],2],
 ["Для обработки операционного поля используют",["перекись водорода 3%","протаргол 2%","хлоргексидин 0,5%","фурацилин 4%"],2],
 ["При первичной хирургической обработке ран часто используют раствор",["бриллиантовой зелени 2%","Люголя 5%","хлоргексидина 0,5%","фенола 1,4%"],2],
@@ -213,18 +213,102 @@ i:"Группа: наркотический анальгетик (список I
 ];
 const app=document.getElementById('app');
 const sh=a=>a.map(x=>[Math.random(),x]).sort((p,q)=>p[0]-q[0]).map(x=>x[1]);
-let order,qi,score;
-function startTest(){order=sh(Q.map((_,i)=>i));qi=0;score=0;showQ()}
+const LS_KEY='pharm_test_v1';
+let order,qi,score,mistakes;
+
+function saveState(){
+ try{localStorage.setItem(LS_KEY,JSON.stringify({order,qi,score,mistakes}))}catch(e){}
+}
+function loadState(){
+ try{
+  const s=JSON.parse(localStorage.getItem(LS_KEY)||'null');
+  if(s&&Array.isArray(s.order)&&typeof s.qi==='number'){
+   order=s.order;qi=s.qi;score=s.score||0;mistakes=s.mistakes||[];
+   return true;
+  }
+ }catch(e){}
+ return false;
+}
+function clearState(){try{localStorage.removeItem(LS_KEY)}catch(e){}}
+
+function startTest(force){
+ if(!force&&loadState()&&qi<order.length){
+  showQ();return;
+ }
+ order=sh(Q.map((_,i)=>i));qi=0;score=0;mistakes=[];
+ saveState();showQ();
+}
+function confirmRestart(){
+ if(confirm('Начать тест заново? Текущий прогресс будет сброшен.')){
+  clearState();startTest(true);
+ }
+}
+function showMistakes(){
+ if(!mistakes||!mistakes.length){
+  app.innerHTML=`<div class="card"><h3>Ошибок нет 👍</h3><p class="m">Пока вы не ошибались или прогресс сброшен.</p>
+  <button class="go" id="bm">К тесту</button> <button id="br">Начать заново</button></div>`;
+  bm.onclick=()=>showQ();br.onclick=confirmRestart;return;
+ }
+ let html=`<div class="card"><h3>Ваши ошибки (${mistakes.length})</h3><p class="m">Вопросы, где был неверный ответ:</p>`;
+ mistakes.forEach((m,i)=>{
+  html+=`<div style="border:1px solid var(--b);border-radius:10px;padding:12px;margin:10px 0">
+   <div class="m">Ошибка ${i+1}</div>
+   <p><b>${m.q}</b></p>
+   <p class="r">Ваш ответ: ${m.yours}</p>
+   <p class="g">Правильно: ${m.correct}</p>
+  </div>`;
+ });
+ html+=`<button class="go" id="bm">Продолжить тест</button> <button id="br">Начать заново</button></div>`;
+ app.innerHTML=html;
+ bm.onclick=()=>{if(qi>=order.length)showFinish();else showQ()};
+ br.onclick=confirmRestart;
+}
+function showFinish(){
+ const pct=order.length?Math.round(100*score/order.length):0;
+ app.innerHTML=`<div class="card">
+  <h3>Готово: ${score} из ${order.length} (${pct}%)</h3>
+  <p class="m">${mistakes.length?`Ошибок: ${mistakes.length}`:'Без ошибок!'}</p>
+  <button class="go" id="re">Пройти заново</button>
+  ${mistakes.length?` <button id="rm">Посмотреть ошибки</button>`:''}
+ </div>`;
+ re.onclick=confirmRestart;
+ if(mistakes.length)rm.onclick=showMistakes;
+}
 function showQ(){
- if(qi>=order.length){app.innerHTML=`<div class="card"><h3>Готово: ${score} из ${order.length}</h3><button class="go" id="re">Пройти заново</button></div>`;re.onclick=startTest;return}
+ if(qi>=order.length){showFinish();return}
  const q=Q[order[qi]];
- app.innerHTML=`<div class="card"><div class="m">Вопрос ${qi+1} из ${order.length} · верно: ${score}</div><p><b>${q[3]?'⚠️ ':''}${q[0]}</b></p>${q[3]?'<p class="m">⚠️ Спорный вопрос: ответ уточните у преподавателя</p>':''}<div id="o"></div><div id="x"></div></div>`;
+ app.innerHTML=`<div class="card">
+  <div class="m" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px">
+   <span>Вопрос ${qi+1} из ${order.length} · верно: ${score}</span>
+   <span>
+    <button id="bmis" style="padding:4px 10px;font-size:13px">Ошибки${mistakes.length?' ('+mistakes.length+')':''}</button>
+    <button id="bres" style="padding:4px 10px;font-size:13px">Заново</button>
+   </span>
+  </div>
+  <p><b>${q[3]?'⚠️ ':''}${q[0]}</b></p>
+  ${q[3]?'<p class="m">⚠️ Спорный вопрос: ответ уточните у преподавателя</p>':''}
+  <div id="o"></div><div id="x"></div>
+ </div>`;
  q[1].forEach((t,i)=>{const b=document.createElement('button');b.className='opt';b.textContent=t;b.onclick=()=>ans(i,q);o.appendChild(b)});
+ bmis.onclick=showMistakes;bres.onclick=confirmRestart;
 }
 function ans(i,q){
  const bs=[...o.children];bs.forEach(b=>b.disabled=true);
  bs[q[2]].classList.add('ok');
- if(i===q[2]){score++;x.innerHTML='<p class="g"><b>Правильно!</b></p>';setTimeout(()=>{qi++;showQ()},700)}
+ if(i===q[2]){
+  score++;
+  x.innerHTML='<p class="g"><b>Правильно!</b></p>';
+  saveState();
+  setTimeout(()=>{qi++;saveState();showQ()},700);
+ }else{
+  bs[i].classList.add('bad');
+  mistakes.push({q:q[0],yours:q[1][i],correct:q[1][q[2]],qi});
+  saveState();
+  x.innerHTML=`<p class="r"><b>Неверно.</b> Правильный ответ: ${q[1][q[2]]}</p><button class="go" id="nx">Следующий вопрос</button>`;
+  nx.onclick=()=>{qi++;saveState();showQ()};
+ }
+}
+,700)}
  else{bs[i].classList.add('bad');x.innerHTML=`<p class="r"><b>Неверно.</b> Правильный ответ: ${q[1][q[2]]}</p><button class="go" id="nx">Следующий вопрос</button>`;nx.onclick=()=>{qi++;showQ()}}
 }
 let ri=0;
