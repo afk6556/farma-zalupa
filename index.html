@@ -289,10 +289,19 @@ function showFinish(){
  document.getElementById('re').onclick=confirmRestart;
  if(mistakes.length)document.getElementById('rm').onclick=showMistakes;
 }
+
+// --- ИЗМЕНЕНИЯ ЗДЕСЬ: Перемешивание вариантов ответов ---
 function showQ(){
  if(qi>=order.length){showFinish();return}
  const q=Q[order[qi]];
  const cosLabel = (typeof q[3]==='number' && q[3]>0) ? ` (КОС №${q[3]})` : '';
+ 
+ // Создаём массив объектов с текстом и оригинальным индексом, затем перемешиваем
+ const shuffledOpts = q[1].map((text, idx) => ({ text, idx }))
+                           .map(x => [Math.random(), x])
+                           .sort((p, q_arr) => p[0] - q_arr[0])
+                           .map(x => x[1]);
+
  app.innerHTML=`<div class="card">
   <div class="m" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px">
    <span>Вопрос ${qi+1} из ${order.length}${cosLabel} · верно: ${score}</span>
@@ -306,24 +315,42 @@ function showQ(){
   <p><b>${q[0]}</b></p>
   <div id="o"></div><div id="x"></div>
  </div>`;
- q[1].forEach((t,i)=>{const b=document.createElement('button');b.className='opt';b.textContent=t;b.onclick=()=>ans(i,q);document.getElementById('o').appendChild(b)});
+ 
+ const oDiv = document.getElementById('o');
+ shuffledOpts.forEach(opt => {
+  const b = document.createElement('button');
+  b.className = 'opt';
+  b.textContent = opt.text;
+  b.dataset.origIdx = opt.idx; // Сохраняем оригинальный индекс для проверки
+  b.onclick = function() { ans(this, q); }; // Передаём саму кнопку
+  oDiv.appendChild(b);
+ });
  
  document.getElementById('q_prev').onclick = () => { if(qi>0){ qi--; showQ(); } };
  document.getElementById('q_next').onclick = () => { if(qi<order.length-1){ qi++; showQ(); } };
  document.getElementById('bmis').onclick = showMistakes;
  document.getElementById('bres').onclick = confirmRestart;
 }
-function ans(i,q){
- const bs=[...document.getElementById('o').children];bs.forEach(b=>b.disabled=true);
- bs[q[2]].classList.add('ok');
- if(i===q[2]){
+
+// --- ИЗМЕНЕНИЯ ЗДЕСЬ: Проверка по data-атрибуту, а не по позиции в DOM ---
+function ans(clickedBtn, q){
+ const bs = [...document.getElementById('o').children];
+ bs.forEach(b => b.disabled = true);
+
+ // Находим кнопку, которая является правильной, по её оригинальному индексу
+ const correctBtn = bs.find(b => parseInt(b.dataset.origIdx) === q[2]);
+ correctBtn.classList.add('ok');
+
+ const clickedOrigIdx = parseInt(clickedBtn.dataset.origIdx);
+
+ if(clickedOrigIdx === q[2]){
   score++;
   document.getElementById('x').innerHTML='<p class="g"><b>Правильно!</b></p>';
   saveState();
   setTimeout(()=>{qi++;saveState();showQ()},700);
  }else{
-  bs[i].classList.add('bad');
-  mistakes.push({q:q[0],yours:q[1][i],correct:q[1][q[2]],qi});
+  clickedBtn.classList.add('bad');
+  mistakes.push({q:q[0], yours:clickedBtn.textContent, correct:q[1][q[2]], qi});
   saveState();
   document.getElementById('x').innerHTML=`<p class="r"><b>Неверно.</b> Правильный ответ: ${q[1][q[2]]}</p><button class="go" id="nx">Следующий вопрос</button>`;
   document.getElementById('nx').onclick=()=>{qi++;saveState();showQ()};
@@ -392,7 +419,6 @@ function showF(){
  const fa = document.getElementById('fa');
  const fc = document.getElementById('fc');
  
- // Автофокус и обработка клавиши Enter
  fa.focus();
  fa.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') {
